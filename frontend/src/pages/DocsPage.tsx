@@ -840,28 +840,38 @@ cd ../frontend && npm run build`}
             <h2 className="font-display text-2xl font-bold tracking-tight">
               I. Team Members &amp; Contributions
             </h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="card-surface rounded-2xl p-5">
                 <p className="font-display text-sm font-bold text-[var(--text-primary)]">
                   Abir Hasan (@armabir)
                 </p>
                 <p className="mt-0.5 text-[11px] font-semibold text-[var(--accent)]">
-                  Repository Owner · [Update exact role]
+                  Repository Owner
                 </p>
                 <p className="mt-2 text-xs text-[var(--text-secondary)]">
                   [Add final contribution summary before submission.]
                 </p>
               </div>
-              <div className="card-surface rounded-2xl border-dashed p-5">
+              <div className="card-surface rounded-2xl p-5">
                 <p className="font-display text-sm font-bold text-[var(--text-primary)]">
-                  [Team Member Name]
+                  Rukaiya Sultana Mim
                 </p>
-                <p className="mt-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
-                  [Role — e.g., Frontend / Backend / UI/UX / Pitch]
+                <p className="mt-0.5 text-[11px] font-semibold text-[var(--accent)]">
+                  Team Member
                 </p>
-                <p className="mt-2 text-xs text-[var(--text-muted)]">
-                  [Replace placeholder with actual teammate name and contributions, or remove if
-                  solo entry.]
+                <p className="mt-2 text-xs text-[var(--text-secondary)]">
+                  [Add role &amp; contribution summary before submission.]
+                </p>
+              </div>
+              <div className="card-surface rounded-2xl p-5">
+                <p className="font-display text-sm font-bold text-[var(--text-primary)]">
+                  Bithy Akter Neela
+                </p>
+                <p className="mt-0.5 text-[11px] font-semibold text-[var(--accent)]">
+                  Team Member
+                </p>
+                <p className="mt-2 text-xs text-[var(--text-secondary)]">
+                  [Add role &amp; contribution summary before submission.]
                 </p>
               </div>
             </div>
