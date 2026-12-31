@@ -58,3 +58,4 @@ export function CodeBlock({ code, label }: CodeBlockProps) {
     </div>
   );
 }
+
