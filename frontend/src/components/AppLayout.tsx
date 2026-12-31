@@ -345,7 +345,12 @@ export function AppLayout() {
                     aria-expanded={profileOpen}
                     className="flex cursor-pointer items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 pl-1 pr-2.5 transition hover:border-[var(--border-strong)]"
                   >
-                    <Avatar name={currentUser.name} color={currentUser.avatarColor} size="sm" />
+                    <Avatar
+                      name={currentUser.name}
+                      src={currentUser.avatarUrl}
+                      color={currentUser.avatarColor}
+                      size="sm"
+                    />
                     <div className="hidden text-left sm:block">
                       <p className="max-w-[115px] truncate text-xs font-semibold leading-tight text-[var(--text-primary)]">
                         {currentUser.name}

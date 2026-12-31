@@ -26,7 +26,7 @@ export class RegisterDto {
 }
 
 export class LoginDto {
-  @IsEmail()
+  @IsEmail({ require_tld: false })
   email!: string;
 
   @IsString()

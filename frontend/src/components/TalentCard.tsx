@@ -62,7 +62,7 @@ export function TalentCard({
       {/* Avatar + Name + Rating */}
       <div className="mt-4 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3.5">
-          <Avatar name={user.name} color={user.avatarColor} size="lg" />
+          <Avatar name={user.name} src={user.avatarUrl} color={user.avatarColor} size="lg" />
           <div className="min-w-0">
             <h3 className="truncate font-display text-base font-bold text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]">
               {user.name}

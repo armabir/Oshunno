@@ -105,7 +105,12 @@ export function MyProfilePage() {
           {/* Left column: identity + bio + links */}
           <div className="min-w-0 flex-1 space-y-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <Avatar name={profileUser.name} color={profileUser.avatarColor} size="xl" />
+              <Avatar
+                name={profileUser.name}
+                src={profileUser.avatarUrl}
+                color={profileUser.avatarColor}
+                size="xl"
+              />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">

@@ -317,7 +317,12 @@ export function MyApplicationsPage() {
               <article key={app.id} className="card-surface rounded-2xl p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex min-w-0 items-start gap-3">
-                    <Avatar name={applicant.name} color={applicant.avatarColor} size="md" />
+                    <Avatar
+                      name={applicant.name}
+                      src={applicant.avatarUrl}
+                      color={applicant.avatarColor}
+                      size="md"
+                    />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link

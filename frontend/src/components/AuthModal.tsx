@@ -119,12 +119,14 @@ function AuthFormInner({
           </label>
           <input
             id="auth-email"
-            type="email"
+            type={mode === 'login' ? 'text' : 'email'}
+            inputMode="email"
+            autoComplete="email"
             required
             autoFocus={mode === 'login'}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@university.edu"
+            placeholder={mode === 'login' ? 'you@example.com' : 'you@university.edu'}
             className={inputClass}
           />
         </div>

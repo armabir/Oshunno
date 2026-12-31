@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import type { UserProfile } from '../types/marketplace';
 import { getInitials } from '../utils/format';
 
 interface AvatarProps {
   name: string;
+  src?: string;
   color?: string;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
@@ -16,7 +18,20 @@ const SIZE_CLASSES: Record<NonNullable<AvatarProps['size']>, string> = {
   xl: 'h-16 w-16 text-xl',
 };
 
-export function Avatar({ name, color = '#15803D', size = 'md', className = '' }: AvatarProps) {
+export function Avatar({ name, src, color = '#15803D', size = 'md', className = '' }: AvatarProps) {
+  const [failed, setFailed] = useState(false);
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        onError={() => setFailed(true)}
+        className={`shrink-0 rounded-full object-cover ring-1 ring-black/10 dark:ring-white/15 ${SIZE_CLASSES[size]} ${className}`}
+      />
+    );
+  }
+
   return (
     <div
       className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-1 ring-black/5 dark:ring-white/10 ${SIZE_CLASSES[size]} ${className}`}
@@ -43,6 +58,7 @@ export function AvatarStack({
         <Avatar
           key={u.id}
           name={u.name}
+          src={u.avatarUrl}
           color={u.avatarColor}
           size="xs"
           className="ring-2 ring-[var(--bg-surface)]"
@@ -56,4 +72,3 @@ export function AvatarStack({
     </div>
   );
 }
-

@@ -100,11 +100,24 @@ const FALLBACK_PROJECTS: PreviewProject[] = [
   },
 ];
 
-const FALLBACK_TALENT = [
+const FALLBACK_TALENT: Array<{
+  id: string;
+  name: string;
+  avatarColor: string;
+  avatarUrl?: string;
+  university: string;
+  department: string;
+  bio: string;
+  skills: string[];
+  rating: number;
+  completed: number;
+  portfolioTitle: string;
+}> = [
   {
     id: 'user-rafid',
     name: 'Rafid Ahmed',
     avatarColor: '#D97706',
+    avatarUrl: 'https://randomuser.me/api/portraits/men/75.jpg',
     university: 'North South University',
     department: 'ECE',
     bio: 'Frontend developer building fast, responsive React apps with clean accessibility.',
@@ -117,6 +130,7 @@ const FALLBACK_TALENT = [
     id: 'user-nafis',
     name: 'Nafis Karim',
     avatarColor: '#059669',
+    avatarUrl: 'https://randomuser.me/api/portraits/men/52.jpg',
     university: 'BUET',
     department: 'Architecture',
     bio: 'Product and editorial photographer focused on clean studio lighting and retouching.',
@@ -129,6 +143,7 @@ const FALLBACK_TALENT = [
     id: 'user-abir',
     name: 'Abir Hasan',
     avatarColor: '#3F6212',
+    avatarUrl: 'https://randomuser.me/api/portraits/men/32.jpg',
     university: 'Southeast University',
     department: 'CSE',
     bio: 'Computer Science student building crisp digital products and brand visuals.',
@@ -141,6 +156,7 @@ const FALLBACK_TALENT = [
     id: 'user-tasnim',
     name: 'Tasnim Chowdhury',
     avatarColor: '#BE185D',
+    avatarUrl: 'https://randomuser.me/api/portraits/women/68.jpg',
     university: 'BRAC University',
     department: 'Media & Communication',
     bio: 'Visual storyteller creating social campaigns, carousels, and motion graphics.',
@@ -196,6 +212,7 @@ export function LandingPage() {
               id: u.id,
               name: u.name,
               avatarColor: u.avatarColor,
+              avatarUrl: u.avatarUrl,
               university: u.university || 'University Member',
               department: u.department || 'Creative & Tech',
               bio: u.bio,
@@ -664,7 +681,12 @@ export function LandingPage() {
                 className="card-surface-interactive group flex h-full flex-col rounded-2xl p-5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <Avatar name={person.name} color={person.avatarColor} size="md" />
+                  <Avatar
+                    name={person.name}
+                    src={person.avatarUrl}
+                    color={person.avatarColor}
+                    size="md"
+                  />
                   <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-surface-muted)] px-2.5 py-1 text-xs font-bold tabular-nums">
                     <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                     {person.rating.toFixed(1)}
