@@ -14,6 +14,7 @@ module.exports = async function handler(req, res) {
       res.end(
         JSON.stringify({
           error: 'FUNCTION_LOAD_ERROR',
+          node: process.version,
           message: err && err.message ? err.message : String(err),
           code: err && err.code ? err.code : undefined,
         })

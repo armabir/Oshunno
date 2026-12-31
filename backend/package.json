@@ -18,6 +18,9 @@
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
     "@nestjs/common": "^12.8.0",
     "@nestjs/config": "^12.1.2",
