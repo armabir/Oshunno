@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  user
+  admin
+}
+
+enum AvailabilityStatus {
+  Available
+  Limited
+  Busy
+}
+
+enum OrganizationType {
+  Business
+  Club
+  Team
+  Startup
+  Other
+}
+
+enum CompensationType {
+  Monetary
+  Barter
+  Hybrid
+  Voluntary
+}
+
+enum ProjectStatus {
+  Open
+  InProgress
+  Completed
+}
+
+enum ApplicationStatus {
+  Pending
+  Accepted
+  Rejected
+}
+
+enum SubmissionStatus {
+  Submitted
+  ReworkRequested
+  Approved
+}
+
+model User {
+  id                 String             @id @default(cuid())
+  role               UserRole           @default(user)
+  name               String
+  email              String             @unique
+  passwordHash       String
+  avatarColor        String             @default("#15803D")
+  avatarUrl          String?
+  location           String             @default("Dhaka, Bangladesh")
+  joinedDate         String
+  university         String?
+  department         String?
+  yearOfStudy        String?
+  bio                String             @default("")
+  skills             String[]           @default([])
+  availability       AvailabilityStatus @default(Available)
+  portfolio          Json               @default("[]")
+  experience         Json               @default("[]")
+  socialLinks        Json               @default("[]")
+  completedJobsCount Int                @default(0)
+  baseRating         Float              @default(0)
+  baseReviewCount    Int                @default(0)
+  suspended          Boolean            @default(false)
+  suspensionReason   String?
+  suspendedAt        DateTime?
+  createdAt          DateTime           @default(now())
+
+  ownedOrganizations   Organization[]   @relation("OrgOwner")
+  managedOrganizations Organization[]   @relation("OrgManagers")
+  createdProjects      Project[]        @relation("ProjectCreator")
+  applications         Application[]
+  submissions          WorkSubmission[]
+  notifications        Notification[]
+
+  @@map("users")
+}
+
+model Organization {
+  id                    String           @id @default(cuid())
+  name                  String
+  type                  OrganizationType
+  logoUrl               String?
+  logoColor             String           @default("#15803D")
+  description           String
+  website               String?
+  socialLink            String?
+  universityAffiliation String?
+  location              String           @default("Dhaka, Bangladesh")
+  contactEmail          String
+  ownerId               String
+  suspended             Boolean          @default(false)
+  suspensionReason      String?
+  suspendedAt           DateTime?
+  createdAt             DateTime         @default(now())
+
+  owner    User      @relation("OrgOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  managers User[]    @relation("OrgManagers")
+  projects Project[]
+
+  @@map("organizations")
+}
+
+model Project {
+  id                   String           @id @default(cuid())
+  title                String
+  organizationId       String
+  createdByUserId      String
+  summary              String
+  description          String
+  category             String
+  requiredSkills       String[]         @default([])
+  deliverables         String[]         @default([])
+  deadline             String
+  workload             String           @default("Flexible schedule")
+  compensationType     CompensationType
+  compensationAmount   Int?
+  compensationExchange String?
+  compensationDisplay  String
+  status               ProjectStatus    @default(Open)
+  acceptedApplicantIds String[]         @default([])
+  completedAt          String?
+  suspended            Boolean          @default(false)
+  suspensionReason     String?
+  suspendedAt          DateTime?
+  createdAt            DateTime         @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User            @relation("ProjectCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  applications Application[]
+  submission   WorkSubmission?
+
+  @@map("projects")
+}
+
+model Application {
+  id               String            @id @default(cuid())
+  projectId        String
+  applicantId      String
+  message          String
+  proposedTimeline String
+  portfolioNote    String?
+  status           ApplicationStatus @default(Pending)
+  appliedAt        DateTime          @default(now())
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  applicant User    @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, applicantId])
+  @@map("applications")
+}
+
+model WorkSubmission {
+  id                String           @id @default(cuid())
+  projectId         String           @unique
+  submittedByUserId String
+  note              String           @default("")
+  attachments       Json             @default("[]")
+  submittedAt       DateTime         @default(now())
+  status            SubmissionStatus @default(Submitted)
+  reworkReason      String?
+  rating            Int?
+  reviewComment     String?
+  reviewedAt        DateTime?
+
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  submittedBy User    @relation(fields: [submittedByUserId], references: [id], onDelete: Cascade)
+
+  @@map("work_submissions")
+}
+
+model Notification {
+  id            String   @id @default(cuid())
+  recipientRole String
+  recipientId   String?
+  title         String
+  description   String
+  read          Boolean  @default(false)
+  link          String?
+  createdAt     DateTime @default(now())
+
+  recipient User? @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  actorName String
+  action    String
+  target    String
+  category  String
+  timestamp DateTime @default(now())
+
+  @@map("activities")
+}
+

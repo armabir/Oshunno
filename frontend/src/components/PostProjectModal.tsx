@@ -108,7 +108,7 @@ function PostProjectInner({
 
   const selectedOrg = myOrganizations.find((o) => o.id === organizationId) ?? myOrganizations[0];
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!selectedOrg) {
       setError('Select an organization.');
@@ -151,7 +151,7 @@ function PostProjectInner({
       .map((d) => d.trim())
       .filter(Boolean);
 
-    const res = createProject({
+    const res = await createProject({
       title,
       organizationId: selectedOrg.id,
       summary: summary.trim() || description.trim().slice(0, 110),
@@ -353,18 +353,23 @@ function PostProjectInner({
           })}
         </div>
 
-        <div className="mt-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)]/50 p-3">
+        <div className="mt-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3">
           {compType === 'Monetary' && (
-            <input
-              type="number"
-              min={100}
-              step={100}
-              value={compAmount}
-              onChange={(e) => setCompAmount(e.target.value)}
-              placeholder="Amount (BDT)"
-              aria-label="Budget amount in BDT"
-              className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm tabular-nums focus:border-[var(--accent)] focus:outline-none sm:w-52"
-            />
+            <div className="relative sm:w-56">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--text-muted)]">
+                BDT ৳
+              </span>
+              <input
+                type="number"
+                min={100}
+                step={100}
+                value={compAmount}
+                onChange={(e) => setCompAmount(e.target.value)}
+                placeholder="Amount"
+                aria-label="Budget amount in BDT"
+                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-14 pr-3 text-sm tabular-nums focus:border-[var(--accent)] focus:outline-none"
+              />
+            </div>
           )}
           {compType === 'Barter' && (
             <input
@@ -378,16 +383,21 @@ function PostProjectInner({
           )}
           {compType === 'Hybrid' && (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <input
-                type="number"
-                min={100}
-                step={100}
-                value={compAmount}
-                onChange={(e) => setCompAmount(e.target.value)}
-                placeholder="Cash amount (BDT)"
-                aria-label="Cash amount in BDT"
-                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm tabular-nums focus:border-[var(--accent)] focus:outline-none"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--text-muted)]">
+                  BDT ৳
+                </span>
+                <input
+                  type="number"
+                  min={100}
+                  step={100}
+                  value={compAmount}
+                  onChange={(e) => setCompAmount(e.target.value)}
+                  placeholder="Amount"
+                  aria-label="Cash amount in BDT"
+                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-14 pr-3 text-sm tabular-nums focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
               <input
                 type="text"
                 value={compExchange}

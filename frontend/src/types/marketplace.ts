@@ -8,13 +8,7 @@ export type ApplicationStatus = 'Pending' | 'Accepted' | 'Rejected';
 
 export type AvailabilityStatus = 'Available' | 'Limited' | 'Busy';
 
-export type OrganizationType =
-  | 'Business / Startup'
-  | 'Clothing Brand'
-  | 'University Club'
-  | 'Student-Led Business'
-  | 'Small Business'
-  | 'Team / Group';
+export type OrganizationType = 'Business' | 'Club' | 'Team' | 'Startup' | 'Other';
 
 export type ProjectCategory =
   | 'Web Development'
@@ -47,10 +41,36 @@ export interface SocialLink {
   url: string;
 }
 
+export interface WorkAttachment {
+  id: string;
+  name: string;
+  url?: string;
+  sizeLabel?: string;
+}
+
+export interface WorkSubmission {
+  id: string;
+  submittedByUserId: string;
+  note: string;
+  attachments: WorkAttachment[];
+  submittedAt: string; // ISO
+  status: 'Submitted' | 'Rework Requested' | 'Approved';
+  reworkReason?: string;
+  rating?: number; // 1–5
+  reviewComment?: string;
+  reviewedAt?: string;
+}
+
+export interface SuspensionInfo {
+  suspended: boolean;
+  reason?: string;
+  suspendedAt?: string;
+}
+
 export interface Organization {
   id: string;
   name: string;
-  type: OrganizationType | string;
+  type: OrganizationType;
   logoUrl?: string;
   logoColor: string;
   description: string;
@@ -62,6 +82,7 @@ export interface Organization {
   ownerId: string;
   managerIds: string[];
   createdAt: string; // YYYY-MM-DD
+  suspension?: SuspensionInfo;
 }
 
 export interface UserProfile {
@@ -74,7 +95,6 @@ export interface UserProfile {
   location: string;
   joinedDate: string;
 
-  // Talent profile fields (available to every regular user)
   university?: string;
   department?: string;
   yearOfStudy?: string;
@@ -84,7 +104,13 @@ export interface UserProfile {
   portfolio: PortfolioItem[];
   experience: ExperienceItem[];
   socialLinks: SocialLink[];
-  completedDemoProjects?: number;
+
+  // Work & rating metrics (base demo seed + live ratings from completed projects)
+  completedJobsCount?: number;
+  baseRating?: number; // out of 5
+  baseReviewCount?: number;
+
+  suspension?: SuspensionInfo;
 }
 
 export interface Project {
@@ -100,13 +126,15 @@ export interface Project {
   deadline: string; // YYYY-MM-DD
   workload: string;
   compensationType: CompensationType;
-  compensationAmount?: number; // BDT for Monetary / Hybrid
-  compensationExchange?: string; // Description for Barter / Hybrid
+  compensationAmount?: number;
+  compensationExchange?: string;
   compensationDisplay: string;
   status: ProjectStatus;
-  createdAt: string; // ISO date
+  createdAt: string; // YYYY-MM-DD
   completedAt?: string;
   acceptedApplicantIds: string[];
+  submission?: WorkSubmission;
+  suspension?: SuspensionInfo;
 }
 
 export interface Application {
@@ -117,7 +145,7 @@ export interface Application {
   proposedTimeline: string;
   portfolioNote?: string;
   status: ApplicationStatus;
-  appliedAt: string; // ISO date
+  appliedAt: string; // YYYY-MM-DD
 }
 
 export interface NotificationItem {
@@ -137,7 +165,7 @@ export interface ActivityEvent {
   action: string;
   target: string;
   timestamp: string;
-  category: 'project' | 'application' | 'completion' | 'organization' | 'profile';
+  category: 'project' | 'application' | 'completion' | 'organization' | 'profile' | 'moderation';
 }
 
 export interface ToastMessage {

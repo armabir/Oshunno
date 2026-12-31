@@ -111,9 +111,9 @@ function EditProfileForm({ user, onClose }: { user: UserProfile; onClose: () => 
     setSocUrl('');
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    updateCurrentUserProfile({
+    const res = await updateCurrentUserProfile({
       name: name.trim() || user.name,
       email: email.trim() || user.email,
       location: location.trim(),
@@ -127,7 +127,7 @@ function EditProfileForm({ user, onClose }: { user: UserProfile; onClose: () => 
       experience,
       socialLinks,
     });
-    onClose();
+    if (res.ok) onClose();
   };
 
   const inputClass =

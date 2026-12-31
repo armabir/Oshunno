@@ -3,16 +3,17 @@ import { Search, Users, X } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { TalentCard } from '../components/TalentCard';
 import { useMarketplace } from '../context/MarketplaceContext';
+import { getUserRatingStats } from '../utils/format';
 
-type SortOption = 'availability' | 'experience' | 'name';
+type SortOption = 'rating' | 'work' | 'availability' | 'name';
 
 export function DiscoverTalentPage() {
-  const { users } = useMarketplace();
+  const { users, projects } = useMarketplace();
 
   const [query, setQuery] = useState('');
   const [skillFilter, setSkillFilter] = useState('All');
   const [universityFilter, setUniversityFilter] = useState('All');
-  const [sortBy, setSortBy] = useState<SortOption>('availability');
+  const [sortBy, setSortBy] = useState<SortOption>('rating');
 
   const members = useMemo(() => users.filter((u) => u.role === 'user'), [users]);
 
@@ -30,6 +31,22 @@ export function DiscoverTalentPage() {
     return Array.from(set).sort();
   }, [members]);
 
+  // Global rating rank so #1–#3 reflect true rating order
+  const rankById = useMemo(() => {
+    const ranked = [...members]
+      .filter((m) => !m.suspension?.suspended)
+      .sort((a, b) => {
+        const sa = getUserRatingStats(a, projects);
+        const sb = getUserRatingStats(b, projects);
+        if (sb.rating !== sa.rating) return sb.rating - sa.rating;
+        if (sb.reviewCount !== sa.reviewCount) return sb.reviewCount - sa.reviewCount;
+        return sb.completedWork - sa.completedWork;
+      });
+    const map = new Map<string, number>();
+    ranked.forEach((u, idx) => map.set(u.id, idx + 1));
+    return map;
+  }, [members, projects]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = members.filter((s) => {
@@ -45,18 +62,25 @@ export function DiscoverTalentPage() {
       return true;
     });
 
-    const rank: Record<string, number> = { Available: 0, Limited: 1, Busy: 2 };
+    const availRank: Record<string, number> = { Available: 0, Limited: 1, Busy: 2 };
 
     return [...list].sort((a, b) => {
-      if (sortBy === 'availability') {
-        return (rank[a.availability ?? 'Busy'] ?? 3) - (rank[b.availability ?? 'Busy'] ?? 3);
+      const sa = getUserRatingStats(a, projects);
+      const sb = getUserRatingStats(b, projects);
+      if (sortBy === 'rating') {
+        if (sb.rating !== sa.rating) return sb.rating - sa.rating;
+        if (sb.reviewCount !== sa.reviewCount) return sb.reviewCount - sa.reviewCount;
+        return sb.completedWork - sa.completedWork;
       }
-      if (sortBy === 'experience') {
-        return (b.completedDemoProjects ?? 0) - (a.completedDemoProjects ?? 0);
+      if (sortBy === 'work') {
+        return sb.completedWork - sa.completedWork;
+      }
+      if (sortBy === 'availability') {
+        return (availRank[a.availability ?? 'Busy'] ?? 3) - (availRank[b.availability ?? 'Busy'] ?? 3);
       }
       return a.name.localeCompare(b.name);
     });
-  }, [members, query, skillFilter, universityFilter, sortBy]);
+  }, [members, projects, query, skillFilter, universityFilter, sortBy]);
 
   const hasFilters = query.trim() !== '' || skillFilter !== 'All' || universityFilter !== 'All';
 
@@ -73,7 +97,7 @@ export function DiscoverTalentPage() {
           Discover Talent
         </h1>
         <span className="text-xs text-[var(--text-muted)] tabular-nums">
-          {filtered.length} {filtered.length === 1 ? 'profile' : 'profiles'}
+          Ranked by rating · {filtered.length} profiles
         </span>
       </div>
 
@@ -126,8 +150,9 @@ export function DiscoverTalentPage() {
               aria-label="Sort talent"
               className="h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm focus:border-[var(--accent)] focus:outline-none"
             >
+              <option value="rating">Top rated</option>
+              <option value="work">Most completed</option>
               <option value="availability">Availability</option>
-              <option value="experience">Demo projects</option>
               <option value="name">Name (A–Z)</option>
             </select>
 
@@ -162,7 +187,7 @@ export function DiscoverTalentPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((user) => (
-            <TalentCard key={user.id} user={user} />
+            <TalentCard key={user.id} user={user} rank={rankById.get(user.id)} />
           ))}
         </div>
       )}

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { ORGANIZATION_TYPES } from '../data/seed';
-import type { Organization } from '../types/marketplace';
+import type { Organization, OrganizationType } from '../types/marketplace';
 import { Modal } from './Modal';
 import { OrgLogo } from './OrgLogo';
 
@@ -48,7 +48,7 @@ function OrganizationFormInner({
   const { currentUser, createOrganization, updateOrganization } = useMarketplace();
 
   const [name, setName] = useState(existing?.name ?? '');
-  const [type, setType] = useState(existing?.type ?? ORGANIZATION_TYPES[0]);
+  const [type, setType] = useState<OrganizationType>(existing?.type ?? ORGANIZATION_TYPES[0]);
   const [logoUrl, setLogoUrl] = useState(existing?.logoUrl ?? '');
   const [logoColor, setLogoColor] = useState(existing?.logoColor ?? '#15803D');
   const [description, setDescription] = useState(existing?.description ?? '');
@@ -61,7 +61,7 @@ function OrganizationFormInner({
   const [contactEmail, setContactEmail] = useState(existing?.contactEmail ?? currentUser.email);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (name.trim().length < 2) {
       setError('Enter an organization name.');
@@ -85,14 +85,12 @@ function OrganizationFormInner({
       contactEmail,
     };
 
-    if (existing) {
-      const res = updateOrganization(existing.id, payload);
-      if (!res.ok) {
-        setError(res.error || 'Could not update organization.');
-        return;
-      }
-    } else {
-      createOrganization(payload);
+    const res = existing
+      ? await updateOrganization(existing.id, payload)
+      : await createOrganization(payload);
+    if (!res.ok) {
+      setError(res.error || 'Could not save organization.');
+      return;
     }
     onDone();
   };
@@ -152,7 +150,7 @@ function OrganizationFormInner({
           <select
             id="org-type"
             value={type}
-            onChange={(e) => setType(e.target.value)}
+            onChange={(e) => setType(e.target.value as OrganizationType)}
             className={inputClass}
           >
             {ORGANIZATION_TYPES.map((t) => (

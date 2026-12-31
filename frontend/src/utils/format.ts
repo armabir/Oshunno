@@ -1,4 +1,9 @@
-import type { CompensationType, Organization, UserProfile } from '../types/marketplace';
+import type {
+  CompensationType,
+  Organization,
+  Project,
+  UserProfile,
+} from '../types/marketplace';
 
 export function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -62,7 +67,7 @@ export function formatDeadlineLabel(dateStr: string): string {
   const days = daysUntil(dateStr);
   if (days < 0) return `Ended ${formatShortDate(dateStr)}`;
   if (days === 0) return 'Due today';
-  if (days === 1) return 'Due tomorrow';
+  if (days === 1) return '1d left';
   if (days <= 14) return `${days}d left`;
   return formatShortDate(dateStr);
 }
@@ -75,10 +80,10 @@ export interface CompletionResult {
 export function calculateTalentCompletion(user: UserProfile): CompletionResult {
   const checks: Array<{ label: string; ok: boolean }> = [
     { label: 'Name & email', ok: Boolean(user.name.trim() && user.email.trim()) },
-    { label: 'University & department', ok: Boolean(user.university?.trim() && user.department?.trim()) },
+    { label: 'University & dept', ok: Boolean(user.university?.trim() && user.department?.trim()) },
     { label: 'Bio', ok: user.bio.trim().length >= 20 },
     { label: '3+ skills', ok: user.skills.length >= 3 },
-    { label: 'Portfolio link', ok: user.portfolio.length >= 1 },
+    { label: 'Portfolio', ok: user.portfolio.length >= 1 },
     { label: 'Experience', ok: user.experience.length >= 1 },
     { label: 'Availability', ok: Boolean(user.availability) },
     { label: 'Social link', ok: user.socialLinks.length >= 1 },
@@ -126,6 +131,63 @@ export function canManageOrganization(org: Organization | undefined, userId: str
 }
 
 export function compensationLabel(type: CompensationType): string {
-  if (type === 'Barter') return 'Barter / Exchange';
+  if (type === 'Barter') return 'Barter';
   return type;
+}
+
+export function getUserRatingStats(
+  user: UserProfile,
+  projects: Project[]
+): { rating: number; reviewCount: number; completedWork: number } {
+  const ratedSubmissions = projects
+    .filter(
+      (p) =>
+        p.status === 'Completed' &&
+        p.submission?.status === 'Approved' &&
+        p.submission.submittedByUserId === user.id &&
+        typeof p.submission.rating === 'number'
+    )
+    .map((p) => p.submission!.rating as number);
+
+  // Exclude seed submissions that are already baked into base demo stats by checking IDs
+  const liveExtraRatings = projects
+    .filter(
+      (p) =>
+        !['proj-club-poster-archive', 'proj-threadlab-lookbook-old'].includes(p.id) &&
+        p.status === 'Completed' &&
+        p.submission?.status === 'Approved' &&
+        p.submission.submittedByUserId === user.id &&
+        typeof p.submission.rating === 'number'
+    )
+    .map((p) => p.submission!.rating as number);
+
+  const extraCompleted = projects.filter(
+    (p) =>
+      !['proj-club-poster-archive', 'proj-threadlab-lookbook-old'].includes(p.id) &&
+      p.status === 'Completed' &&
+      p.acceptedApplicantIds.includes(user.id)
+  ).length;
+
+  const baseCount = user.baseReviewCount ?? 0;
+  const baseRating = user.baseRating ?? 0;
+  const totalReviews = baseCount + liveExtraRatings.length;
+
+  let rating = baseRating;
+  if (liveExtraRatings.length > 0) {
+    const sum =
+      baseRating * baseCount + liveExtraRatings.reduce((acc, val) => acc + val, 0);
+    rating = Number((sum / Math.max(1, totalReviews)).toFixed(1));
+  } else if (totalReviews === 0 && ratedSubmissions.length > 0) {
+    rating = Number(
+      (
+        ratedSubmissions.reduce((acc, val) => acc + val, 0) / ratedSubmissions.length
+      ).toFixed(1)
+    );
+  }
+
+  return {
+    rating: Number((rating || 0).toFixed(1)),
+    reviewCount: totalReviews,
+    completedWork: (user.completedJobsCount ?? 0) + extraCompleted,
+  };
 }

@@ -7,15 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import {
-  DEMO_USER_IDS,
-  SEED_ACTIVITIES,
-  SEED_APPLICATIONS,
-  SEED_NOTIFICATIONS,
-  SEED_ORGANIZATIONS,
-  SEED_PROJECTS,
-  SEED_USERS,
-} from '../data/seed';
+import { ApiError, apiRequest, getStoredToken, setStoredToken } from '../lib/api';
 import type {
   ActivityEvent,
   Application,
@@ -23,19 +15,17 @@ import type {
   CompensationType,
   NotificationItem,
   Organization,
+  OrganizationType,
   Project,
   ProjectCategory,
-  ProjectStatus,
   ToastMessage,
   UserProfile,
-  UserRole,
+  WorkAttachment,
 } from '../types/marketplace';
-import { buildCompensationDisplay, canManageOrganization } from '../utils/format';
+import { canManageOrganization } from '../utils/format';
 
-const STORAGE_KEY = 'oshunno-marketplace-v2';
-
-interface PersistedState {
-  activeUserId: string;
+interface BootstrapPayload {
+  currentUser: UserProfile | null;
   users: UserProfile[];
   organizations: Organization[];
   projects: Project[];
@@ -43,6 +33,27 @@ interface PersistedState {
   notifications: NotificationItem[];
   activities: ActivityEvent[];
 }
+
+interface AuthResponse {
+  accessToken: string;
+  user: UserProfile;
+}
+
+const FALLBACK_USER: UserProfile = {
+  id: 'guest',
+  role: 'user',
+  name: 'Guest',
+  email: '',
+  avatarColor: '#15803D',
+  location: 'Dhaka, Bangladesh',
+  joinedDate: '',
+  bio: '',
+  skills: [],
+  availability: 'Available',
+  portfolio: [],
+  experience: [],
+  socialLinks: [],
+};
 
 export interface CreateProjectInput {
   title: string;
@@ -61,7 +72,7 @@ export interface CreateProjectInput {
 
 export interface OrganizationInput {
   name: string;
-  type: string;
+  type: OrganizationType;
   logoUrl?: string;
   logoColor: string;
   description: string;
@@ -79,8 +90,26 @@ export interface ApplyProjectInput {
   portfolioNote?: string;
 }
 
+export interface SubmitWorkInput {
+  projectId: string;
+  note: string;
+  attachments: WorkAttachment[];
+}
+
+export interface SuspensionTarget {
+  entityType: 'user' | 'organization' | 'project';
+  entityId: string;
+  entityName: string;
+  currentlySuspended: boolean;
+}
+
+type ActionResult<T = object> = Promise<({ ok: boolean; error?: string } & Partial<T>)>;
+
 interface MarketplaceContextValue {
   currentUser: UserProfile;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  loadError: string | null;
   users: UserProfile[];
   organizations: Organization[];
   myOrganizations: Organization[];
@@ -93,30 +122,51 @@ interface MarketplaceContextValue {
 
   // Modals
   selectedProjectId: string | null;
+  selectedOrgId: string | null;
   isPostProjectOpen: boolean;
   postProjectDefaultOrgId: string | null;
   isOrgModalOpen: boolean;
   editingOrganizationId: string | null;
+  suspendTarget: SuspensionTarget | null;
+  isAuthModalOpen: boolean;
+  authModalMode: 'login' | 'register';
   openProjectDetail: (projectId: string) => void;
   closeProjectDetail: () => void;
+  openOrganizationDetail: (orgId: string) => void;
+  closeOrganizationDetail: () => void;
   openPostProject: (defaultOrgId?: string) => void;
   closePostProject: () => void;
   openCreateOrganization: () => void;
   openEditOrganization: (orgId: string) => void;
   closeOrgModal: () => void;
+  openSuspendModal: (target: SuspensionTarget) => void;
+  closeSuspendModal: () => void;
+  openAuthModal: (mode?: 'login' | 'register') => void;
+  closeAuthModal: () => void;
 
-  // Actions
-  switchRole: (role: UserRole) => void;
-  createOrganization: (input: OrganizationInput) => Organization;
-  updateOrganization: (orgId: string, input: Partial<OrganizationInput>) => { ok: boolean; error?: string };
-  createProject: (input: CreateProjectInput) => { ok: boolean; project?: Project; error?: string };
-  applyToProject: (input: ApplyProjectInput) => { ok: boolean; error?: string };
-  updateApplicationStatus: (applicationId: string, status: ApplicationStatus) => { ok: boolean; error?: string };
-  markProjectCompleted: (projectId: string) => { ok: boolean; error?: string };
-  updateCurrentUserProfile: (patch: Partial<UserProfile>) => void;
-  markAllNotificationsRead: () => void;
-  markNotificationRead: (notificationId: string) => void;
-  resetDemoData: () => void;
+  // Auth & Actions
+  refreshAll: () => Promise<void>;
+  login: (email: string, password: string) => ActionResult;
+  register: (input: { name: string; email: string; password: string; university?: string }) => ActionResult;
+  logout: () => Promise<void>;
+  createOrganization: (input: OrganizationInput) => ActionResult<{ organization: Organization }>;
+  updateOrganization: (orgId: string, input: Partial<OrganizationInput>) => ActionResult;
+  createProject: (input: CreateProjectInput) => ActionResult<{ project: Project }>;
+  applyToProject: (input: ApplyProjectInput) => ActionResult;
+  updateApplicationStatus: (applicationId: string, status: ApplicationStatus) => ActionResult;
+  submitProjectWork: (input: SubmitWorkInput) => ActionResult;
+  requestProjectRework: (projectId: string, reason: string) => ActionResult;
+  acceptAndCompleteProject: (projectId: string, rating: number, comment?: string) => ActionResult;
+  markProjectCompleted: (projectId: string) => ActionResult;
+  setEntitySuspension: (
+    entityType: 'user' | 'organization' | 'project',
+    entityId: string,
+    suspend: boolean,
+    reason?: string
+  ) => ActionResult;
+  updateCurrentUserProfile: (patch: Partial<UserProfile>) => ActionResult;
+  markAllNotificationsRead: () => Promise<void>;
+  markNotificationRead: (notificationId: string) => Promise<void>;
   dismissToast: (id: string) => void;
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
 
@@ -130,62 +180,28 @@ interface MarketplaceContextValue {
 
 const MarketplaceContext = createContext<MarketplaceContextValue | null>(null);
 
-function getSeedState(): PersistedState {
-  return {
-    activeUserId: DEMO_USER_IDS.user,
-    users: SEED_USERS,
-    organizations: SEED_ORGANIZATIONS,
-    projects: SEED_PROJECTS,
-    applications: SEED_APPLICATIONS,
-    notifications: SEED_NOTIFICATIONS,
-    activities: SEED_ACTIVITIES,
-  };
-}
-
-function loadState(): PersistedState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return getSeedState();
-    const parsed = JSON.parse(raw) as Partial<PersistedState>;
-    if (
-      !parsed.users ||
-      !parsed.organizations ||
-      !parsed.projects ||
-      !parsed.applications ||
-      !parsed.activeUserId
-    ) {
-      return getSeedState();
-    }
-    return {
-      activeUserId: parsed.activeUserId,
-      users: parsed.users,
-      organizations: parsed.organizations,
-      projects: parsed.projects,
-      applications: parsed.applications,
-      notifications: parsed.notifications ?? SEED_NOTIFICATIONS,
-      activities: parsed.activities ?? SEED_ACTIVITIES,
-    };
-  } catch {
-    return getSeedState();
-  }
-}
-
 export function MarketplaceProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PersistedState>(() => loadState());
+  const [authUser, setAuthUser] = useState<UserProfile | null>(null);
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [activities, setActivities] = useState<ActivityEvent[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  // Modals
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [isPostProjectOpen, setIsPostProjectOpen] = useState(false);
   const [postProjectDefaultOrgId, setPostProjectDefaultOrgId] = useState<string | null>(null);
   const [isOrgModalOpen, setIsOrgModalOpen] = useState(false);
   const [editingOrganizationId, setEditingOrganizationId] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota / privacy errors in demo mode.
-    }
-  }, [state]);
+  const [suspendTarget, setSuspendTarget] = useState<SuspensionTarget | null>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -199,496 +215,389 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
     }, 3400);
   }, []);
 
-  const currentUser = useMemo(() => {
-    return state.users.find((u) => u.id === state.activeUserId) ?? state.users[0];
-  }, [state.users, state.activeUserId]);
+  const applyBootstrap = useCallback((data: BootstrapPayload) => {
+    setAuthUser(data.currentUser);
+    setUsers(data.users);
+    setOrganizations(data.organizations);
+    setProjects(data.projects);
+    setApplications(data.applications);
+    setNotifications(data.notifications);
+    setActivities(data.activities);
+  }, []);
 
-  const myOrganizations = useMemo(() => {
-    return state.organizations.filter((org) => canManageOrganization(org, currentUser.id));
-  }, [state.organizations, currentUser.id]);
+  const refreshAll = useCallback(async () => {
+    try {
+      const data = await apiRequest<BootstrapPayload>('/bootstrap');
+      applyBootstrap(data);
+      setLoadError(null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to reach Oshunno API.';
+      setLoadError(msg);
+    }
+  }, [applyBootstrap]);
 
-  const userNotifications = useMemo(() => {
-    return state.notifications.filter(
-      (n) =>
-        n.recipientId === currentUser.id ||
-        n.recipientRole === 'all' ||
-        (currentUser.role === 'admin' && n.recipientRole === 'admin')
-    );
-  }, [state.notifications, currentUser.id, currentUser.role]);
+  // Initial load: reuse stored JWT if present; otherwise hydrate public marketplace data
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const data = await apiRequest<BootstrapPayload>('/bootstrap');
+        if (!active) return;
+        applyBootstrap(data);
+        if (!data.currentUser && getStoredToken()) {
+          setStoredToken(null);
+        }
+        setLoadError(null);
+      } catch (err) {
+        if (!active) return;
+        setLoadError(err instanceof Error ? err.message : 'Failed to connect to backend API.');
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [applyBootstrap]);
+
+  const currentUser = authUser ?? FALLBACK_USER;
+  const isAuthenticated = Boolean(authUser);
+
+  const myOrganizations = useMemo(
+    () =>
+      isAuthenticated
+        ? organizations.filter((org) => canManageOrganization(org, currentUser.id))
+        : [],
+    [organizations, currentUser.id, isAuthenticated]
+  );
 
   const unreadNotificationCount = useMemo(
-    () => userNotifications.filter((n) => !n.read).length,
-    [userNotifications]
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
   );
 
+  const getUserById = useCallback((id: string) => users.find((u) => u.id === id), [users]);
   const getOrganizationById = useCallback(
-    (id: string) => state.organizations.find((o) => o.id === id),
-    [state.organizations]
+    (id: string) => organizations.find((o) => o.id === id),
+    [organizations]
   );
-
-  const getUserById = useCallback(
-    (id: string) => state.users.find((u) => u.id === id),
-    [state.users]
-  );
-
   const getProjectById = useCallback(
-    (id: string) => state.projects.find((p) => p.id === id),
-    [state.projects]
+    (id: string) => projects.find((p) => p.id === id),
+    [projects]
   );
-
   const canManageProject = useCallback(
     (project: Project, userId?: string) => {
+      if (!isAuthenticated && !userId) return false;
       const targetId = userId ?? currentUser.id;
-      const org = state.organizations.find((o) => o.id === project.organizationId);
+      const org = organizations.find((o) => o.id === project.organizationId);
       return canManageOrganization(org, targetId);
     },
-    [state.organizations, currentUser.id]
+    [organizations, currentUser.id, isAuthenticated]
+  );
+  const getUserApplicationForProject = useCallback(
+    (projectId: string, userId?: string) => {
+      if (!isAuthenticated && !userId) return undefined;
+      const targetId = userId ?? currentUser.id;
+      return applications.find((a) => a.projectId === projectId && a.applicantId === targetId);
+    },
+    [applications, currentUser.id, isAuthenticated]
   );
 
-  const switchRole = useCallback(
-    (role: UserRole) => {
-      const targetId = DEMO_USER_IDS[role];
-      setState((prev) => ({ ...prev, activeUserId: targetId }));
-      const targetUser = state.users.find((u) => u.id === targetId);
-      pushToast({
-        title: `Viewing as ${role === 'admin' ? 'Admin' : 'User'}`,
-        description: targetUser?.name,
-      });
+  const handleError = useCallback(
+    (err: unknown, fallback: string) => {
+      const msg = err instanceof ApiError || err instanceof Error ? err.message : fallback;
+      if (err instanceof ApiError && err.status === 401) {
+        setIsAuthModalOpen(true);
+      }
+      pushToast({ title: msg, variant: 'warning' });
+      return { ok: false, error: msg };
     },
-    [state.users, pushToast]
+    [pushToast]
   );
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      try {
+        const res = await apiRequest<AuthResponse>('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+        setStoredToken(res.accessToken);
+        await refreshAll();
+        pushToast({ title: `Signed in as ${res.user.name}`, variant: 'success' });
+        return { ok: true };
+      } catch (err) {
+        return handleError(err, 'Invalid credentials.');
+      }
+    },
+    [refreshAll, pushToast, handleError]
+  );
+
+  const register = useCallback(
+    async (input: { name: string; email: string; password: string; university?: string }) => {
+      try {
+        const res = await apiRequest<AuthResponse>('/auth/register', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        });
+        setStoredToken(res.accessToken);
+        await refreshAll();
+        pushToast({ title: `Welcome, ${res.user.name}`, variant: 'success' });
+        return { ok: true };
+      } catch (err) {
+        return handleError(err, 'Could not create account.');
+      }
+    },
+    [refreshAll, pushToast, handleError]
+  );
+
+  const logout = useCallback(async () => {
+    setStoredToken(null);
+    await refreshAll();
+    pushToast({ title: 'Signed out' });
+  }, [refreshAll, pushToast]);
 
   const createOrganization = useCallback(
-    (input: OrganizationInput): Organization => {
-      const now = new Date().toISOString();
-      const newOrg: Organization = {
-        id: `org-${Date.now()}`,
-        name: input.name.trim(),
-        type: input.type.trim(),
-        logoUrl: input.logoUrl?.trim() || undefined,
-        logoColor: input.logoColor || '#15803D',
-        description: input.description.trim(),
-        website: input.website?.trim() || undefined,
-        socialLink: input.socialLink?.trim() || undefined,
-        universityAffiliation: input.universityAffiliation?.trim() || undefined,
-        location: input.location.trim(),
-        contactEmail: input.contactEmail.trim() || currentUser.email,
-        ownerId: currentUser.id,
-        managerIds: [],
-        createdAt: now.slice(0, 10),
-      };
-
-      const activity: ActivityEvent = {
-        id: `act-${Date.now()}`,
-        actorName: currentUser.name,
-        action: 'created organization',
-        target: newOrg.name,
-        timestamp: now,
-        category: 'organization',
-      };
-
-      setState((prev) => ({
-        ...prev,
-        organizations: [newOrg, ...prev.organizations],
-        activities: [activity, ...prev.activities].slice(0, 20),
-      }));
-
-      pushToast({
-        title: 'Organization created',
-        description: `${newOrg.name} is ready to publish projects.`,
-        variant: 'success',
-      });
-      return newOrg;
+    async (input: OrganizationInput) => {
+      try {
+        const org = await apiRequest<Organization>('/organizations', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        });
+        await refreshAll();
+        pushToast({ title: 'Organization created', description: org.name, variant: 'success' });
+        return { ok: true, organization: org };
+      } catch (err) {
+        return handleError(err, 'Could not create organization.');
+      }
     },
-    [currentUser, pushToast]
+    [refreshAll, pushToast, handleError]
   );
 
   const updateOrganization = useCallback(
-    (orgId: string, input: Partial<OrganizationInput>): { ok: boolean; error?: string } => {
-      const org = state.organizations.find((o) => o.id === orgId);
-      if (!org) return { ok: false, error: 'Organization not found.' };
-      if (!canManageOrganization(org, currentUser.id)) {
-        return { ok: false, error: 'Not authorized to edit this organization.' };
+    async (orgId: string, input: Partial<OrganizationInput>) => {
+      try {
+        const org = await apiRequest<Organization>(`/organizations/${orgId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        });
+        await refreshAll();
+        pushToast({ title: 'Organization updated', description: org.name, variant: 'success' });
+        return { ok: true };
+      } catch (err) {
+        return handleError(err, 'Could not update organization.');
       }
-
-      setState((prev) => ({
-        ...prev,
-        organizations: prev.organizations.map((o) =>
-          o.id === orgId
-            ? {
-                ...o,
-                ...input,
-                name: input.name !== undefined ? input.name.trim() : o.name,
-                type: input.type !== undefined ? input.type.trim() : o.type,
-                description:
-                  input.description !== undefined ? input.description.trim() : o.description,
-                logoUrl:
-                  input.logoUrl !== undefined ? input.logoUrl.trim() || undefined : o.logoUrl,
-                website:
-                  input.website !== undefined ? input.website.trim() || undefined : o.website,
-                socialLink:
-                  input.socialLink !== undefined
-                    ? input.socialLink.trim() || undefined
-                    : o.socialLink,
-                universityAffiliation:
-                  input.universityAffiliation !== undefined
-                    ? input.universityAffiliation.trim() || undefined
-                    : o.universityAffiliation,
-                location: input.location !== undefined ? input.location.trim() : o.location,
-                contactEmail:
-                  input.contactEmail !== undefined ? input.contactEmail.trim() : o.contactEmail,
-              }
-            : o
-        ),
-      }));
-
-      pushToast({
-        title: 'Organization updated',
-        description: input.name?.trim() || org.name,
-        variant: 'success',
-      });
-      return { ok: true };
     },
-    [state.organizations, currentUser.id, pushToast]
+    [refreshAll, pushToast, handleError]
   );
 
   const createProject = useCallback(
-    (input: CreateProjectInput): { ok: boolean; project?: Project; error?: string } => {
-      const org = state.organizations.find((o) => o.id === input.organizationId);
-      if (!org) return { ok: false, error: 'Select an organization first.' };
-      if (!canManageOrganization(org, currentUser.id)) {
-        return { ok: false, error: 'You cannot publish under this organization.' };
+    async (input: CreateProjectInput) => {
+      try {
+        const project = await apiRequest<Project>('/projects', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        });
+        await refreshAll();
+        pushToast({ title: 'Project published', description: project.title, variant: 'success' });
+        return { ok: true, project };
+      } catch (err) {
+        return handleError(err, 'Could not publish project.');
       }
-
-      const now = new Date().toISOString();
-      const newProject: Project = {
-        id: `proj-${Date.now()}`,
-        title: input.title.trim(),
-        organizationId: org.id,
-        createdByUserId: currentUser.id,
-        summary: input.summary.trim() || input.description.trim().slice(0, 120),
-        description: input.description.trim(),
-        category: input.category,
-        requiredSkills: input.requiredSkills,
-        deliverables: input.deliverables,
-        deadline: input.deadline,
-        workload: input.workload.trim() || 'Flexible schedule',
-        compensationType: input.compensationType,
-        compensationAmount: input.compensationAmount,
-        compensationExchange: input.compensationExchange?.trim(),
-        compensationDisplay: buildCompensationDisplay(
-          input.compensationType,
-          input.compensationAmount,
-          input.compensationExchange
-        ),
-        status: 'Open',
-        createdAt: now.slice(0, 10),
-        acceptedApplicantIds: [],
-      };
-
-      const activity: ActivityEvent = {
-        id: `act-${Date.now()}`,
-        actorName: org.name,
-        action: 'published',
-        target: newProject.title,
-        timestamp: now,
-        category: 'project',
-      };
-
-      const notif: NotificationItem = {
-        id: `notif-${Date.now()}`,
-        recipientRole: 'admin',
-        recipientId: DEMO_USER_IDS.admin,
-        title: 'New project published',
-        description: `${newProject.title} under ${org.name}.`,
-        createdAt: now,
-        read: false,
-        link: '/explore',
-      };
-
-      setState((prev) => ({
-        ...prev,
-        projects: [newProject, ...prev.projects],
-        activities: [activity, ...prev.activities].slice(0, 20),
-        notifications: [notif, ...prev.notifications],
-      }));
-
-      pushToast({
-        title: 'Project published',
-        description: `${newProject.title} · ${org.name}`,
-        variant: 'success',
-      });
-
-      return { ok: true, project: newProject };
     },
-    [state.organizations, currentUser.id, pushToast]
+    [refreshAll, pushToast, handleError]
   );
 
   const applyToProject = useCallback(
-    (input: ApplyProjectInput): { ok: boolean; error?: string } => {
-      const project = state.projects.find((p) => p.id === input.projectId);
-      if (!project) return { ok: false, error: 'Project not found.' };
-      const org = state.organizations.find((o) => o.id === project.organizationId);
-      if (canManageOrganization(org, currentUser.id)) {
-        return { ok: false, error: 'You cannot apply to your own organization’s project.' };
+    async (input: ApplyProjectInput) => {
+      try {
+        await apiRequest(`/projects/${input.projectId}/apply`, {
+          method: 'POST',
+          body: JSON.stringify({
+            message: input.message,
+            proposedTimeline: input.proposedTimeline,
+            portfolioNote: input.portfolioNote,
+          }),
+        });
+        await refreshAll();
+        pushToast({ title: 'Application submitted', variant: 'success' });
+        return { ok: true };
+      } catch (err) {
+        return handleError(err, 'Could not submit application.');
       }
-      if (project.status === 'Completed') {
-        return { ok: false, error: 'This project is completed.' };
-      }
-      const duplicate = state.applications.some(
-        (a) => a.projectId === input.projectId && a.applicantId === currentUser.id
-      );
-      if (duplicate) {
-        return { ok: false, error: 'You have already applied to this project.' };
-      }
-
-      const now = new Date().toISOString();
-      const newApp: Application = {
-        id: `app-${Date.now()}`,
-        projectId: input.projectId,
-        applicantId: currentUser.id,
-        message: input.message.trim(),
-        proposedTimeline: input.proposedTimeline.trim(),
-        portfolioNote: input.portfolioNote?.trim(),
-        status: 'Pending',
-        appliedAt: now.slice(0, 10),
-      };
-
-      const ownerRecipients = org ? Array.from(new Set([org.ownerId, ...org.managerIds])) : [];
-      const ownerNotifs: NotificationItem[] = ownerRecipients.map((uid) => ({
-        id: `notif-${Date.now()}-${uid}`,
-        recipientRole: 'user',
-        recipientId: uid,
-        title: 'New applicant received',
-        description: `${currentUser.name} applied to ${project.title}.`,
-        createdAt: now,
-        read: false,
-        link: '/my-projects',
-      }));
-
-      const activity: ActivityEvent = {
-        id: `act-${Date.now()}`,
-        actorName: currentUser.name,
-        action: 'applied to',
-        target: project.title,
-        timestamp: now,
-        category: 'application',
-      };
-
-      setState((prev) => ({
-        ...prev,
-        applications: [newApp, ...prev.applications],
-        notifications: [...ownerNotifs, ...prev.notifications],
-        activities: [activity, ...prev.activities].slice(0, 20),
-      }));
-
-      pushToast({
-        title: 'Application submitted',
-        description: org ? org.name : project.title,
-        variant: 'success',
-      });
-      return { ok: true };
     },
-    [state.projects, state.organizations, state.applications, currentUser, pushToast]
+    [refreshAll, pushToast, handleError]
   );
 
   const updateApplicationStatus = useCallback(
-    (applicationId: string, status: ApplicationStatus): { ok: boolean; error?: string } => {
-      const app = state.applications.find((a) => a.id === applicationId);
-      if (!app) return { ok: false, error: 'Application not found.' };
-      const project = state.projects.find((p) => p.id === app.projectId);
-      if (!project) return { ok: false, error: 'Project not found.' };
-      const org = state.organizations.find((o) => o.id === project.organizationId);
-      if (!canManageOrganization(org, currentUser.id)) {
-        return { ok: false, error: 'Only organization owners or managers can update applications.' };
-      }
-
-      const applicant = state.users.find((u) => u.id === app.applicantId);
-      const now = new Date().toISOString();
-
-      setState((prev) => {
-        const nextApps = prev.applications.map((a) =>
-          a.id === applicationId ? { ...a, status } : a
-        );
-        const nextProjects = prev.projects.map((p) => {
-          if (p.id !== project.id) return p;
-          const acceptedSet = new Set(p.acceptedApplicantIds);
-          if (status === 'Accepted') acceptedSet.add(app.applicantId);
-          else acceptedSet.delete(app.applicantId);
-          const nextAccepted = Array.from(acceptedSet);
-          const nextStatus: ProjectStatus =
-            p.status === 'Completed'
-              ? 'Completed'
-              : nextAccepted.length > 0
-                ? 'In Progress'
-                : 'Open';
-          return { ...p, acceptedApplicantIds: nextAccepted, status: nextStatus };
+    async (applicationId: string, status: ApplicationStatus) => {
+      try {
+        await apiRequest(`/applications/${applicationId}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status }),
         });
-
-        const notif: NotificationItem = {
-          id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-          recipientRole: 'user',
-          recipientId: app.applicantId,
-          title: `Application ${status.toLowerCase()}`,
-          description: `${project.title} · ${org?.name ?? ''}`,
-          createdAt: now,
-          read: false,
-          link: '/applications',
-        };
-
-        const activity: ActivityEvent = {
-          id: `act-${Date.now()}`,
-          actorName: org?.name || currentUser.name,
-          action: status === 'Accepted' ? 'accepted an applicant for' : 'updated an application on',
-          target: project.title,
-          timestamp: now,
-          category: 'application',
-        };
-
-        return {
-          ...prev,
-          applications: nextApps,
-          projects: nextProjects,
-          notifications: [notif, ...prev.notifications],
-          activities: [activity, ...prev.activities].slice(0, 20),
-        };
-      });
-
-      pushToast({
-        title: `Application ${status}`,
-        description: applicant ? `${applicant.name} · ${project.title}` : project.title,
-        variant: status === 'Accepted' ? 'success' : 'default',
-      });
-
-      return { ok: true };
+        await refreshAll();
+        pushToast({ title: `Application ${status}`, variant: status === 'Accepted' ? 'success' : 'default' });
+        return { ok: true };
+      } catch (err) {
+        return handleError(err, 'Could not update application.');
+      }
     },
-    [state.applications, state.projects, state.organizations, state.users, currentUser, pushToast]
+    [refreshAll, pushToast, handleError]
+  );
+
+  const submitProjectWork = useCallback(
+    async (input: SubmitWorkInput) => {
+      try {
+        await apiRequest(`/projects/${input.projectId}/submit`, {
+          method: 'POST',
+          body: JSON.stringify({ note: input.note, attachments: input.attachments }),
+        });
+        await refreshAll();
+        pushToast({ title: 'Work submitted', variant: 'success' });
+        return { ok: true };
+      } catch (err) {
+        return handleError(err, 'Could not submit work.');
+      }
+    },
+    [refreshAll, pushToast, handleError]
+  );
+
+  const requestProjectRework = useCallback(
+    async (projectId: string, reason: string) => {
+      try {
+        await apiRequest(`/projects/${projectId}/rework`, {
+          method: 'POST',
+          body: JSON.stringify({ reason }),
+        });
+        await refreshAll();
+        pushToast({ title: 'Rework requested', variant: 'warning' });
+        return { ok: true };
+      } catch (err) {
+        return handleError(err, 'Could not request rework.');
+      }
+    },
+    [refreshAll, pushToast, handleError]
+  );
+
+  const acceptAndCompleteProject = useCallback(
+    async (projectId: string, rating: number, comment?: string) => {
+      try {
+        await apiRequest(`/projects/${projectId}/complete`, {
+          method: 'POST',
+          body: JSON.stringify({ rating, comment }),
+        });
+        await refreshAll();
+        pushToast({ title: `Completed & rated ${rating}/5`, variant: 'success' });
+        return { ok: true };
+      } catch (err) {
+        return handleError(err, 'Could not complete project.');
+      }
+    },
+    [refreshAll, pushToast, handleError]
   );
 
   const markProjectCompleted = useCallback(
-    (projectId: string): { ok: boolean; error?: string } => {
-      const project = state.projects.find((p) => p.id === projectId);
-      if (!project) return { ok: false, error: 'Project not found.' };
-      const org = state.organizations.find((o) => o.id === project.organizationId);
-      if (!canManageOrganization(org, currentUser.id)) {
-        return { ok: false, error: 'Only organization owners or managers can complete this project.' };
+    (projectId: string) => acceptAndCompleteProject(projectId, 5, 'Completed'),
+    [acceptAndCompleteProject]
+  );
+
+  const setEntitySuspension = useCallback(
+    async (
+      entityType: 'user' | 'organization' | 'project',
+      entityId: string,
+      suspend: boolean,
+      reason?: string
+    ) => {
+      try {
+        await apiRequest('/admin/suspend', {
+          method: 'PATCH',
+          body: JSON.stringify({ entityType, entityId, suspend, reason }),
+        });
+        await refreshAll();
+        pushToast({
+          title: suspend ? `Suspended ${entityType}` : `Restored ${entityType}`,
+          variant: suspend ? 'warning' : 'success',
+        });
+        return { ok: true };
+      } catch (err) {
+        return handleError(err, 'Moderation action failed.');
       }
-      const now = new Date().toISOString();
-
-      setState((prev) => ({
-        ...prev,
-        projects: prev.projects.map((p) =>
-          p.id === projectId ? { ...p, status: 'Completed', completedAt: now.slice(0, 10) } : p
-        ),
-        activities: [
-          {
-            id: `act-${Date.now()}`,
-            actorName: org?.name || currentUser.name,
-            action: 'completed',
-            target: project.title,
-            timestamp: now,
-            category: 'completion' as const,
-          },
-          ...prev.activities,
-        ].slice(0, 20),
-      }));
-
-      pushToast({
-        title: 'Project completed',
-        description: project.title,
-        variant: 'success',
-      });
-      return { ok: true };
     },
-    [state.projects, state.organizations, currentUser, pushToast]
+    [refreshAll, pushToast, handleError]
   );
 
   const updateCurrentUserProfile = useCallback(
-    (patch: Partial<UserProfile>) => {
-      const now = new Date().toISOString();
-      setState((prev) => ({
-        ...prev,
-        users: prev.users.map((u) => (u.id === prev.activeUserId ? { ...u, ...patch } : u)),
-        activities: [
-          {
-            id: `act-${Date.now()}`,
-            actorName: patch.name ?? currentUser.name,
-            action: 'updated profile',
-            target: patch.university || currentUser.name,
-            timestamp: now,
-            category: 'profile' as const,
-          },
-          ...prev.activities,
-        ].slice(0, 20),
-      }));
-      pushToast({ title: 'Profile updated', variant: 'success' });
+    async (patch: Partial<UserProfile>) => {
+      try {
+        await apiRequest<UserProfile>('/users/me', {
+          method: 'PATCH',
+          body: JSON.stringify(patch),
+        });
+        await refreshAll();
+        pushToast({ title: 'Profile updated', variant: 'success' });
+        return { ok: true };
+      } catch (err) {
+        return handleError(err, 'Could not save profile.');
+      }
     },
-    [currentUser.name, pushToast]
+    [refreshAll, pushToast, handleError]
   );
 
-  const markAllNotificationsRead = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      notifications: prev.notifications.map((n) =>
-        n.recipientId === currentUser.id ||
-        n.recipientRole === 'all' ||
-        (currentUser.role === 'admin' && n.recipientRole === 'admin')
-          ? { ...n, read: true }
-          : n
-      ),
-    }));
-  }, [currentUser.id, currentUser.role]);
-
-  const markNotificationRead = useCallback((notificationId: string) => {
-    setState((prev) => ({
-      ...prev,
-      notifications: prev.notifications.map((n) =>
-        n.id === notificationId ? { ...n, read: true } : n
-      ),
-    }));
-  }, []);
-
-  const resetDemoData = useCallback(() => {
-    const fresh = getSeedState();
-    setState(fresh);
+  const markAllNotificationsRead = useCallback(async () => {
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      await apiRequest('/notifications/read-all', { method: 'PATCH' });
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch {
       // ignore
     }
-    pushToast({ title: 'Demo data reset' });
-  }, [pushToast]);
+  }, []);
 
-  const getUserApplicationForProject = useCallback(
-    (projectId: string, userId?: string) => {
-      const targetId = userId ?? currentUser.id;
-      return state.applications.find(
-        (a) => a.projectId === projectId && a.applicantId === targetId
+  const markNotificationRead = useCallback(async (notificationId: string) => {
+    try {
+      await apiRequest(`/notifications/${notificationId}/read`, { method: 'PATCH' });
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n))
       );
-    },
-    [state.applications, currentUser.id]
-  );
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const value = useMemo<MarketplaceContextValue>(
     () => ({
       currentUser,
-      users: state.users,
-      organizations: state.organizations,
+      isAuthenticated,
+      isLoading,
+      loadError,
+      users,
+      organizations,
       myOrganizations,
-      projects: state.projects,
-      applications: state.applications,
-      notifications: userNotifications,
+      projects,
+      applications,
+      notifications,
       unreadNotificationCount,
-      activities: state.activities,
+      activities,
       toasts,
       selectedProjectId,
+      selectedOrgId,
       isPostProjectOpen,
       postProjectDefaultOrgId,
       isOrgModalOpen,
       editingOrganizationId,
+      suspendTarget,
+      isAuthModalOpen,
+      authModalMode,
       openProjectDetail: (id) => setSelectedProjectId(id),
       closeProjectDetail: () => setSelectedProjectId(null),
+      openOrganizationDetail: (id) => setSelectedOrgId(id),
+      closeOrganizationDetail: () => setSelectedOrgId(null),
       openPostProject: (defaultOrgId) => {
+        if (!isAuthenticated) {
+          setAuthModalMode('login');
+          setIsAuthModalOpen(true);
+          return;
+        }
         setPostProjectDefaultOrgId(defaultOrgId ?? null);
         setIsPostProjectOpen(true);
       },
@@ -697,6 +606,11 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
         setPostProjectDefaultOrgId(null);
       },
       openCreateOrganization: () => {
+        if (!isAuthenticated) {
+          setAuthModalMode('login');
+          setIsAuthModalOpen(true);
+          return;
+        }
         setEditingOrganizationId(null);
         setIsOrgModalOpen(true);
       },
@@ -708,17 +622,30 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
         setIsOrgModalOpen(false);
         setEditingOrganizationId(null);
       },
-      switchRole,
+      openSuspendModal: (target) => setSuspendTarget(target),
+      closeSuspendModal: () => setSuspendTarget(null),
+      openAuthModal: (mode = 'login') => {
+        setAuthModalMode(mode);
+        setIsAuthModalOpen(true);
+      },
+      closeAuthModal: () => setIsAuthModalOpen(false),
+      refreshAll,
+      login,
+      register,
+      logout,
       createOrganization,
       updateOrganization,
       createProject,
       applyToProject,
       updateApplicationStatus,
+      submitProjectWork,
+      requestProjectRework,
+      acceptAndCompleteProject,
       markProjectCompleted,
+      setEntitySuspension,
       updateCurrentUserProfile,
       markAllNotificationsRead,
       markNotificationRead,
-      resetDemoData,
       dismissToast,
       pushToast,
       getUserById,
@@ -729,27 +656,44 @@ export function MarketplaceProvider({ children }: { children: ReactNode }) {
     }),
     [
       currentUser,
-      state,
+      isAuthenticated,
+      isLoading,
+      loadError,
+      users,
+      organizations,
       myOrganizations,
-      userNotifications,
+      projects,
+      applications,
+      notifications,
       unreadNotificationCount,
+      activities,
       toasts,
       selectedProjectId,
+      selectedOrgId,
       isPostProjectOpen,
       postProjectDefaultOrgId,
       isOrgModalOpen,
       editingOrganizationId,
-      switchRole,
+      suspendTarget,
+      isAuthModalOpen,
+      authModalMode,
+      refreshAll,
+      login,
+      register,
+      logout,
       createOrganization,
       updateOrganization,
       createProject,
       applyToProject,
       updateApplicationStatus,
+      submitProjectWork,
+      requestProjectRework,
+      acceptAndCompleteProject,
       markProjectCompleted,
+      setEntitySuspension,
       updateCurrentUserProfile,
       markAllNotificationsRead,
       markNotificationRead,
-      resetDemoData,
       dismissToast,
       pushToast,
       getUserById,
