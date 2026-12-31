@@ -17,19 +17,10 @@ type Phase = 'discovery' | 'connection' | 'matching' | 'collaboration' | 'reset'
 
 const PHASE_TIMINGS: Array<{ phase: Phase; ms: number }> = [
   { phase: 'discovery', ms: 2000 },
-  { phase: 'connection', ms: 2400 },
+  { phase: 'connection', ms: 2300 },
   { phase: 'matching', ms: 1800 },
   { phase: 'collaboration', ms: 2900 },
-  { phase: 'reset', ms: 900 },
-];
-
-const FLOATING_SKILLS = [
-  { label: 'React', className: 'left-[8%] top-[6%]', delay: 0 },
-  { label: 'UI Design', className: 'right-[6%] top-[4%]', delay: 0.4 },
-  { label: 'JavaScript', className: 'left-[4%] bottom-[8%]', delay: 0.8 },
-  { label: 'Development', className: 'left-[38%] top-[2%] hidden sm:inline-flex', delay: 1.1 },
-  { label: 'Creativity', className: 'right-[32%] bottom-[4%] hidden sm:inline-flex', delay: 1.4 },
-  { label: 'Problem Solving', className: 'right-[4%] bottom-[10%]', delay: 1.7 },
+  { phase: 'reset', ms: 800 },
 ];
 
 const PHASE_LABELS: Array<{ phase: Phase; label: string }> = [
@@ -39,21 +30,22 @@ const PHASE_LABELS: Array<{ phase: Phase; label: string }> = [
   { phase: 'collaboration', label: 'Collaborate' },
 ];
 
+const MATCH_CHIPS = ['React', 'UI Design', 'JavaScript', 'Development', 'Creativity'];
+
 export function CollaborationEngine() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>('discovery');
 
-  // Subtle pointer parallax
+  // Subtle pointer parallax applied to dedicated wrapper layers
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
   const smoothX = useSpring(mouseX, { stiffness: 120, damping: 24, mass: 0.6 });
   const smoothY = useSpring(mouseY, { stiffness: 120, damping: 24, mass: 0.6 });
 
-  const leftX = useTransform(smoothX, [-1, 1], [-8, 8]);
-  const leftY = useTransform(smoothY, [-1, 1], [-6, 6]);
-  const rightX = useTransform(smoothX, [-1, 1], [10, -10]);
-  const rightY = useTransform(smoothY, [-1, 1], [6, -6]);
-  const pathShiftX = useTransform(smoothX, [-1, 1], [-5, 5]);
+  const leftParallaxX = useTransform(smoothX, [-1, 1], [-4, 4]);
+  const leftParallaxY = useTransform(smoothY, [-1, 1], [-3, 3]);
+  const rightParallaxX = useTransform(smoothX, [-1, 1], [4, -4]);
+  const rightParallaxY = useTransform(smoothY, [-1, 1], [3, -3]);
 
   useEffect(() => {
     let idx = 0;
@@ -93,384 +85,425 @@ export function CollaborationEngine() {
       ref={containerRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative mx-auto w-full max-w-[640px] select-none"
+      className="relative mx-auto w-full select-none"
     >
-      {/* Subtle atmospheric stage behind cards */}
-      <div className="pointer-events-none absolute -inset-4 rounded-[32px] opacity-80">
-        <div
-          className="h-full w-full rounded-[32px]"
-          style={{
-            background:
-              'radial-gradient(45% 45% at 24% 35%, rgba(180,241,76,0.16) 0%, transparent 72%), radial-gradient(45% 45% at 78% 60%, rgba(251,146,60,0.16) 0%, transparent 72%)',
-          }}
-        />
-      </div>
+      {/* Outer ambient halo */}
+      <div
+        className="pointer-events-none absolute -inset-3 rounded-[32px] opacity-80 blur-2xl"
+        style={{
+          background:
+            'radial-gradient(45% 45% at 22% 28%, rgba(180,241,76,0.18) 0%, transparent 72%), radial-gradient(45% 45% at 80% 70%, rgba(251,146,60,0.14) 0%, transparent 72%)',
+        }}
+      />
 
       {/* Main composition stage */}
-      <div className="relative min-h-[450px] overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 p-5 backdrop-blur-md sm:min-h-[490px] sm:p-7 dark:bg-[#101216]/85">
-        {/* Fine grid inside stage */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.06] dark:opacity-[0.08]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)',
-            backgroundSize: '32px 32px',
-          }}
-        />
-
-        {/* Floating skill particles */}
-        {FLOATING_SKILLS.map((item, i) => (
-          <motion.span
-            key={item.label}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{
-              opacity: phase === 'reset' ? 0.25 : 0.9,
-              y: [0, i % 2 === 0 ? -5 : 5, 0],
+      <div className="relative rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 p-4 shadow-[var(--shadow-card-hover)] sm:p-6 dark:border-white/10 dark:bg-[#0E1110]/95">
+        {/* Clipped decorative grid background */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+          <div
+            className="absolute inset-0 opacity-[0.045] dark:opacity-[0.07]"
+            style={{
+              backgroundImage:
+                'radial-gradient(circle, currentColor 1px, transparent 1px)',
+              backgroundSize: '20px 20px',
             }}
-            transition={{
-              opacity: { duration: 0.6, delay: item.delay * 0.25 },
-              y: {
-                duration: 4.2 + i * 0.5,
-                repeat: Infinity,
-                ease: 'easeInOut',
-              },
-            }}
-            whileHover={{ scale: 1.08, borderColor: '#B4F14C' }}
-            className={`absolute z-10 inline-flex items-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-[10px] font-semibold tracking-tight text-[var(--text-secondary)] shadow-xs transition-colors ${item.className}`}
-          >
-            {item.label}
-          </motion.span>
-        ))}
-
-        {/* Desktop Curved SVG Connection Paths + Glowing Particles */}
-        <motion.svg
-          viewBox="0 0 600 380"
-          className="pointer-events-none absolute inset-0 hidden h-full w-full md:block"
-          style={{ x: pathShiftX }}
-          fill="none"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id="oshunno-path-lime" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#B4F14C" stopOpacity="0.95" />
-              <stop offset="50%" stopColor="#FDE047" stopOpacity="0.85" />
-              <stop offset="100%" stopColor="#FB923C" stopOpacity="0.95" />
-            </linearGradient>
-            <filter id="oshunno-glow" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          {/* Subtle base tracks */}
-          <path
-            d="M 190 150 C 260 95, 340 95, 410 150"
-            stroke="currentColor"
-            strokeOpacity="0.12"
-            strokeWidth="1.5"
-            strokeDasharray="4 5"
           />
-          <path
-            d="M 190 230 C 260 285, 340 285, 410 230"
-            stroke="currentColor"
-            strokeOpacity="0.12"
-            strokeWidth="1.5"
-            strokeDasharray="4 5"
+          <div
+            className="absolute inset-x-0 top-0 h-32 opacity-60"
+            style={{
+              background:
+                'radial-gradient(70% 100% at 50% 0%, rgba(180,241,76,0.16) 0%, transparent 75%)',
+            }}
           />
-
-          {/* Illuminated animated connection paths */}
-          <motion.path
-            d="M 190 150 C 260 95, 340 95, 410 150"
-            stroke="url(#oshunno-path-lime)"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            filter="url(#oshunno-glow)"
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{
-              pathLength: isConnecting ? 1 : 0,
-              opacity: isConnecting ? 1 : 0,
-            }}
-            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-          />
-          <motion.path
-            d="M 410 230 C 340 285, 260 285, 190 230"
-            stroke="url(#oshunno-path-lime)"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            filter="url(#oshunno-glow)"
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{
-              pathLength: isConnecting ? 1 : 0,
-              opacity: isConnecting ? 1 : 0,
-            }}
-            transition={{ duration: 0.9, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-          />
-
-          {/* Traveling particles along both paths */}
-          {isConnecting && (
-            <>
-              <circle r="4.5" fill="#B4F14C" filter="url(#oshunno-glow)">
-                <animateMotion
-                  dur="1.9s"
-                  repeatCount="indefinite"
-                  path="M 190 150 C 260 95, 340 95, 410 150"
-                />
-              </circle>
-              <circle r="4.5" fill="#FB923C" filter="url(#oshunno-glow)">
-                <animateMotion
-                  dur="1.9s"
-                  begin="0.4s"
-                  repeatCount="indefinite"
-                  path="M 410 230 C 340 285, 260 285, 190 230"
-                />
-              </circle>
-            </>
-          )}
-
-          {/* Ambient nodes */}
-          {[
-            { cx: 190, cy: 150, color: '#B4F14C' },
-            { cx: 410, cy: 150, color: '#FB923C' },
-            { cx: 190, cy: 230, color: '#B4F14C' },
-            { cx: 410, cy: 230, color: '#FB923C' },
-          ].map((node) => (
-            <motion.circle
-              key={`${node.cx}-${node.cy}`}
-              cx={node.cx}
-              cy={node.cy}
-              r={isConnecting ? 4.5 : 3}
-              fill={node.color}
-              animate={{
-                opacity: isConnecting ? 1 : 0.4,
-                scale: isMatching ? [1, 1.4, 1] : 1,
-              }}
-              transition={{ duration: 0.6 }}
-            />
-          ))}
-        </motion.svg>
-
-        {/* Cards Layout */}
-        <div className="relative z-20 flex h-full min-h-[380px] flex-col items-center justify-center gap-4 py-8 md:flex-row md:items-center md:justify-between md:gap-5">
-          {/* A. TALENT PROFILE CARD */}
-          <motion.div
-            style={{ x: leftX, y: leftY }}
-            initial={{ opacity: 0, x: -34 }}
-            animate={{
-              opacity: phase === 'reset' ? 0.55 : 1,
-              x: isConnecting ? 10 : 0,
-              boxShadow: isCollaborating
-                ? '0 0 0 1.5px rgba(180,241,76,0.75), 0 18px 42px rgba(180,241,76,0.12)'
-                : '0 10px 28px rgba(0,0,0,0.14)',
-            }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            whileHover={{ y: -4 }}
-            className="w-full max-w-[252px] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 dark:bg-[#14171D]"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#3F6212] font-display text-sm font-bold text-white ring-2 ring-[#B4F14C]/40">
-                AH
-              </div>
-              <div className="min-w-0">
-                <p className="truncate font-display text-sm font-bold text-[var(--text-primary)]">
-                  Abir Hasan
-                </p>
-                <p className="flex items-center gap-1 truncate text-[11px] text-[var(--text-muted)]">
-                  <GraduationCap className="h-3 w-3 shrink-0" />
-                  Southeast University
-                </p>
-              </div>
-            </div>
-
-            <p className="mt-2.5 text-[11px] font-medium text-[var(--text-secondary)]">
-              Computer Science
-            </p>
-
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {['React', 'Java', 'UI/UX Design'].map((skill) => {
-                const matched =
-                  isMatching && (skill === 'React' || skill === 'UI/UX Design');
-                return (
-                  <motion.span
-                    key={skill}
-                    animate={{
-                      backgroundColor: matched
-                        ? 'rgba(180, 241, 76, 0.24)'
-                        : 'rgba(128, 128, 128, 0.1)',
-                      borderColor: matched
-                        ? 'rgba(180, 241, 76, 0.85)'
-                        : 'rgba(128, 128, 128, 0.2)',
-                    }}
-                    transition={{ duration: 0.35 }}
-                    className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
-                      matched
-                        ? 'text-[#2B4A00] dark:text-[#C5F56F]'
-                        : 'text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    {skill}
-                  </motion.span>
-                );
-              })}
-            </div>
-
-            <div className="mt-3.5 flex items-center gap-1.5 border-t border-[var(--border-subtle)] pt-2.5 text-[10px] font-semibold text-[#4D8000] dark:text-[#B4F14C]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#B4F14C]" />
-              Available for Projects
-            </div>
-          </motion.div>
-
-          {/* Mobile vertical connector */}
-          <div className="flex h-6 w-px items-center justify-center bg-gradient-to-b from-[#B4F14C] to-[#FB923C] md:hidden" />
-
-          {/* B. PROJECT OPPORTUNITY CARD */}
-          <motion.div
-            style={{ x: rightX, y: rightY }}
-            initial={{ opacity: 0, x: 34 }}
-            animate={{
-              opacity: phase === 'reset' ? 0.55 : 1,
-              x: isConnecting ? -10 : 0,
-              boxShadow: isCollaborating
-                ? '0 0 0 1.5px rgba(251,146,60,0.75), 0 18px 42px rgba(251,146,60,0.12)'
-                : '0 10px 28px rgba(0,0,0,0.14)',
-            }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            whileHover={{ y: -4 }}
-            className="w-full max-w-[252px] rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 dark:bg-[#14171D]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0F766E] font-display text-[10px] font-bold text-white">
-                  TL
-                </div>
-                <span className="text-xs font-bold text-[var(--text-primary)]">ThreadLab</span>
-              </div>
-              <span className="rounded-full bg-[#ECF9D2] px-2 py-0.5 text-[10px] font-semibold text-[#2B4A00] dark:bg-lime-400/15 dark:text-lime-300">
-                Open
-              </span>
-            </div>
-
-            <p className="mt-3 font-display text-sm font-bold text-[var(--text-primary)]">
-              E-commerce Website
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-              Looking for a frontend developer.
-            </p>
-
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {['React', 'UI Design'].map((skill) => {
-                const matched = isMatching;
-                return (
-                  <motion.span
-                    key={skill}
-                    animate={{
-                      backgroundColor: matched
-                        ? 'rgba(251, 146, 60, 0.2)'
-                        : 'rgba(128, 128, 128, 0.1)',
-                      borderColor: matched
-                        ? 'rgba(251, 146, 60, 0.85)'
-                        : 'rgba(128, 128, 128, 0.2)',
-                    }}
-                    transition={{ duration: 0.35 }}
-                    className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
-                      matched
-                        ? 'text-orange-800 dark:text-orange-300'
-                        : 'text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    {skill}
-                  </motion.span>
-                );
-              })}
-            </div>
-
-            <div className="mt-3.5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5 text-[10px] font-semibold">
-              <span className="inline-flex items-center gap-1 text-orange-600 dark:text-orange-300">
-                <Layers className="h-3 w-3" /> Hybrid
-              </span>
-              <span className="text-[var(--text-muted)]">Project Listing</span>
-            </div>
-          </motion.div>
-
-          {/* C. MATCH INDICATOR (Phase 3) */}
-          <AnimatePresence>
-            {phase === 'matching' && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.85, y: 10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                transition={{ duration: 0.35, ease: 'easeOut' }}
-                className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#B4F14C]/70 bg-[#101216] px-3.5 py-1.5 text-[11px] font-bold text-[#B4F14C] shadow-lg"
-              >
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Skill match found
-                </span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* D. COLLABORATION CREATED CARD (Phase 4) */}
-          <AnimatePresence>
-            {isCollaborating && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.82, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9, y: -6 }}
-                transition={{ type: 'spring', stiffness: 260, damping: 22 }}
-                className="pointer-events-none absolute left-1/2 top-1/2 z-30 w-[224px] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#B4F14C]/80 bg-[#0F1215]/95 p-4 text-white shadow-[0_24px_60px_rgba(0,0,0,0.55)] backdrop-blur-md"
-              >
-                <div className="flex items-center gap-2">
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 320, damping: 18, delay: 0.1 }}
-                    className="flex h-6 w-6 items-center justify-center rounded-full bg-[#B4F14C] text-[#0B0C0F]"
-                  >
-                    <Check className="h-3.5 w-3.5 stroke-[3]" />
-                  </motion.span>
-                  <p className="font-display text-[11px] font-extrabold tracking-[0.06em] text-[#B4F14C]">
-                    COLLABORATION CREATED
-                  </p>
-                </div>
-
-                <div className="mt-3 space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between text-white/90">
-                    <span>Talent Matched</span>
-                    <Check className="h-3.5 w-3.5 text-[#B4F14C]" />
-                  </div>
-                  <div className="flex items-center justify-between text-white/90">
-                    <span>Project Connected</span>
-                    <Check className="h-3.5 w-3.5 text-orange-400" />
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
 
-        {/* Bottom phase rhythm bar */}
-        <div className="relative z-20 mt-2 flex items-center justify-center gap-2">
-          {PHASE_LABELS.map((item) => {
-            const active = phase === item.phase;
-            return (
-              <span
-                key={item.phase}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-all duration-300 ${
-                  active
-                    ? 'bg-[#B4F14C] text-[#0B0C0F]'
-                    : 'bg-[var(--bg-surface-muted)] text-[var(--text-muted)]'
+        <div className="relative z-10 flex flex-col">
+          {/* Phase status rail (never overlaps cards) */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3.5">
+            <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-[var(--text-secondary)]">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#B4F14C] opacity-70" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#7EC800] dark:bg-[#B4F14C]" />
+              </span>
+              Live match flow
+            </span>
+
+            <div className="flex flex-wrap items-center gap-1">
+              {PHASE_LABELS.map((item) => {
+                const active = phase === item.phase;
+                return (
+                  <span
+                    key={item.phase}
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition-all duration-300 ${
+                      active
+                        ? 'bg-[#B4F14C] text-[#0B0C0F]'
+                        : 'bg-[var(--bg-surface-muted)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Two side-by-side equal-height cards — zero collision at any width */}
+          <div className="grid grid-cols-1 items-stretch gap-3.5 sm:grid-cols-2 sm:gap-4">
+            {/* A. TALENT PROFILE CARD */}
+            <motion.div
+              style={{ x: leftParallaxX, y: leftParallaxY }}
+              className="flex h-full flex-col"
+            >
+              <motion.div
+                animate={{ opacity: phase === 'reset' ? 0.65 : 1 }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                className={`relative flex h-full flex-col rounded-2xl border bg-[var(--bg-surface-elevated)] p-4 transition-all duration-500 dark:bg-[#141816] ${
+                  isCollaborating
+                    ? 'border-[#84CC16] shadow-[0_0_0_1px_rgba(180,241,76,0.28),0_12px_28px_rgba(132,204,22,0.12)]'
+                    : 'border-[var(--border-strong)] shadow-[0_4px_14px_rgba(0,0,0,0.06)]'
                 }`}
               >
-                {item.label}
-              </span>
-            );
-          })}
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#3F6212] font-display text-xs font-bold text-white ring-2 ring-[#B4F14C]/45">
+                    AH
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-sm font-bold text-[var(--text-primary)]">
+                      Abir Hasan
+                    </p>
+                    <p className="flex items-center gap-1 truncate text-[11px] text-[var(--text-muted)]">
+                      <GraduationCap className="h-3 w-3 shrink-0" />
+                      Southeast University
+                    </p>
+                  </div>
+                </div>
+
+                <p className="mt-2.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                  Computer Science &amp; Engineering
+                </p>
+
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {['React', 'Java', 'UI/UX Design'].map((skill) => {
+                    const matched =
+                      isMatching && (skill === 'React' || skill === 'UI/UX Design');
+                    return (
+                      <motion.span
+                        key={skill}
+                        animate={{
+                          backgroundColor: matched
+                            ? 'rgba(180, 241, 76, 0.24)'
+                            : 'rgba(128, 128, 128, 0.1)',
+                          borderColor: matched
+                            ? 'rgba(132, 204, 22, 0.78)'
+                            : 'rgba(128, 128, 128, 0.22)',
+                        }}
+                        transition={{ duration: 0.3 }}
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                          matched
+                            ? 'text-[#2B4A00] dark:text-[#C5F56F]'
+                            : 'text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {skill}
+                      </motion.span>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-auto flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-[10px] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 text-[#4D8000] dark:text-[#B4F14C]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#7EC800] dark:bg-[#B4F14C]" />
+                    Available
+                  </span>
+                  <span className="text-[var(--text-muted)]">Talent</span>
+                </div>
+
+                {/* Port dot (desktop) */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute -bottom-1.5 left-1/2 hidden h-3 w-3 -translate-x-1/2 rounded-full border-2 border-[var(--bg-surface)] transition-colors duration-300 dark:border-[#0E1110] sm:block ${
+                    isConnecting ? 'bg-[#B4F14C]' : 'bg-[var(--border-strong)]'
+                  }`}
+                />
+              </motion.div>
+            </motion.div>
+
+            {/* Mobile vertical divider connector */}
+            <div className="flex justify-center sm:hidden" aria-hidden="true">
+              <div
+                className={`h-4 w-px transition-colors duration-300 ${
+                  isConnecting
+                    ? 'bg-gradient-to-b from-[#B4F14C] to-[#FB923C]'
+                    : 'bg-[var(--border-strong)]'
+                }`}
+              />
+            </div>
+
+            {/* B. PROJECT OPPORTUNITY CARD */}
+            <motion.div
+              style={{ x: rightParallaxX, y: rightParallaxY }}
+              className="flex h-full flex-col"
+            >
+              <motion.div
+                animate={{ opacity: phase === 'reset' ? 0.65 : 1 }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                className={`relative flex h-full flex-col rounded-2xl border bg-[var(--bg-surface-elevated)] p-4 transition-all duration-500 dark:bg-[#141816] ${
+                  isCollaborating
+                    ? 'border-orange-400 shadow-[0_0_0_1px_rgba(251,146,60,0.28),0_12px_28px_rgba(251,146,60,0.12)]'
+                    : 'border-[var(--border-strong)] shadow-[0_4px_14px_rgba(0,0,0,0.06)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0F766E] font-display text-[10px] font-bold text-white">
+                      TL
+                    </div>
+                    <span className="truncate text-xs font-bold text-[var(--text-primary)]">
+                      ThreadLab
+                    </span>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[#ECF9D2] px-2 py-0.5 text-[10px] font-semibold text-[#2B4A00] dark:bg-lime-400/15 dark:text-lime-300">
+                    Open
+                  </span>
+                </div>
+
+                <p className="mt-3 font-display text-sm font-bold text-[var(--text-primary)]">
+                  E-commerce Website
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  Looking for a frontend developer to build the launch storefront.
+                </p>
+
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {['React', 'UI Design'].map((skill) => {
+                    const matched = isMatching;
+                    return (
+                      <motion.span
+                        key={skill}
+                        animate={{
+                          backgroundColor: matched
+                            ? 'rgba(251, 146, 60, 0.22)'
+                            : 'rgba(128, 128, 128, 0.1)',
+                          borderColor: matched
+                            ? 'rgba(251, 146, 60, 0.8)'
+                            : 'rgba(128, 128, 128, 0.22)',
+                        }}
+                        transition={{ duration: 0.3 }}
+                        className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                          matched
+                            ? 'text-orange-800 dark:text-orange-300'
+                            : 'text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {skill}
+                      </motion.span>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-auto flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-[10px] font-semibold">
+                  <span className="inline-flex items-center gap-1 text-orange-600 dark:text-orange-300">
+                    <Layers className="h-3 w-3" /> Hybrid
+                  </span>
+                  <span className="text-[var(--text-muted)]">Project</span>
+                </div>
+
+                {/* Port dot (desktop) */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute -bottom-1.5 left-1/2 hidden h-3 w-3 -translate-x-1/2 rounded-full border-2 border-[var(--bg-surface)] transition-colors duration-300 dark:border-[#0E1110] sm:block ${
+                    isConnecting ? 'bg-[#FB923C]' : 'bg-[var(--border-strong)]'
+                  }`}
+                />
+              </motion.div>
+            </motion.div>
+          </div>
+
+          {/* Dedicated Curved SVG Connection Bridge (never collides with cards) */}
+          <div className="relative hidden h-12 w-full sm:block" aria-hidden="true">
+            <svg
+              viewBox="0 0 600 48"
+              preserveAspectRatio="none"
+              className="h-full w-full"
+              fill="none"
+            >
+              <defs>
+                <linearGradient id="oshunno-bridge-left" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#B4F14C" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="#84CC16" stopOpacity="0.95" />
+                </linearGradient>
+                <linearGradient id="oshunno-bridge-right" x1="100%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#FB923C" stopOpacity="0.95" />
+                  <stop offset="100%" stopColor="#B4F14C" stopOpacity="0.95" />
+                </linearGradient>
+                <filter id="oshunno-bridge-glow" x="-20%" y="-40%" width="140%" height="180%">
+                  <feGaussianBlur stdDeviation="2.5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              {/* Dashed base guide rails */}
+              <path
+                d="M 148 0 C 148 28, 294 20, 298 48"
+                stroke="currentColor"
+                strokeOpacity="0.14"
+                strokeWidth="1.5"
+                strokeDasharray="4 4"
+              />
+              <path
+                d="M 452 0 C 452 28, 306 20, 302 48"
+                stroke="currentColor"
+                strokeOpacity="0.14"
+                strokeWidth="1.5"
+                strokeDasharray="4 4"
+              />
+
+              {/* Animated illuminated paths */}
+              <motion.path
+                d="M 148 0 C 148 28, 294 20, 298 48"
+                stroke="url(#oshunno-bridge-left)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                filter="url(#oshunno-bridge-glow)"
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{
+                  pathLength: isConnecting ? 1 : 0,
+                  opacity: isConnecting ? 1 : 0,
+                }}
+                transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+              />
+              <motion.path
+                d="M 452 0 C 452 28, 306 20, 302 48"
+                stroke="url(#oshunno-bridge-right)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                filter="url(#oshunno-bridge-glow)"
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{
+                  pathLength: isConnecting ? 1 : 0,
+                  opacity: isConnecting ? 1 : 0,
+                }}
+                transition={{ duration: 0.75, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              />
+
+              {/* Traveling glowing signal dots */}
+              {isConnecting && (
+                <>
+                  <circle r="3.8" fill="#B4F14C" filter="url(#oshunno-bridge-glow)">
+                    <animateMotion
+                      dur="1.7s"
+                      repeatCount="indefinite"
+                      path="M 148 0 C 148 28, 294 20, 298 48"
+                    />
+                  </circle>
+                  <circle r="3.8" fill="#FB923C" filter="url(#oshunno-bridge-glow)">
+                    <animateMotion
+                      dur="1.7s"
+                      begin="0.35s"
+                      repeatCount="indefinite"
+                      path="M 452 0 C 452 28, 306 20, 302 48"
+                    />
+                  </circle>
+                </>
+              )}
+            </svg>
+          </div>
+
+          {/* Mobile short connector into hub */}
+          <div className="flex justify-center py-1 sm:hidden" aria-hidden="true">
+            <div
+              className={`h-4 w-px transition-colors duration-300 ${
+                isConnecting ? 'bg-[#B4F14C]' : 'bg-[var(--border-strong)]'
+              }`}
+            />
+          </div>
+
+          {/* Fixed-height Collaboration Hub Slot (CLS = 0 across all phases) */}
+          <div className="flex h-[82px] items-center justify-center">
+            <AnimatePresence mode="wait">
+              {isCollaborating ? (
+                <motion.div
+                  key="collab"
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex w-full flex-col items-center justify-between gap-2 rounded-2xl border border-[#B4F14C]/80 bg-[#10130F] px-4 py-3 text-white shadow-[0_12px_32px_rgba(0,0,0,0.28)] sm:flex-row sm:px-5"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#B4F14C] text-[#0B0C0F]">
+                      <Check className="h-4 w-4 stroke-[3]" />
+                    </span>
+                    <div>
+                      <p className="font-display text-[11px] font-extrabold tracking-[0.06em] text-[#B4F14C]">
+                        COLLABORATION CREATED
+                      </p>
+                      <p className="text-[11px] text-white/70">Abir Hasan × ThreadLab</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px] font-medium text-white/90">
+                    <span className="inline-flex items-center gap-1">
+                      <Check className="h-3 w-3 text-[#B4F14C]" /> Talent
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Check className="h-3 w-3 text-orange-400" /> Project
+                    </span>
+                  </div>
+                </motion.div>
+              ) : phase === 'matching' ? (
+                <motion.div
+                  key="matching"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.3 }}
+                  className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-[#B4F14C]/70 bg-[#ECF9D2] px-4 py-3.5 text-[#2B4A00] dark:bg-lime-400/12 dark:text-[#C5F56F]"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <span className="text-xs font-bold">
+                    Skill match found — React &amp; UI Design
+                  </span>
+                </motion.div>
+              ) : phase === 'connection' ? (
+                <motion.div
+                  key="connection"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.3 }}
+                  className="flex w-full items-center justify-center gap-2.5 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-muted)] px-4 py-3.5 text-[var(--text-secondary)]"
+                >
+                  <span className="h-2 w-2 rounded-full bg-[#B4F14C]" />
+                  <span className="text-xs font-medium">
+                    Connecting talent skills to project requirements…
+                  </span>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="idle"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.25 }}
+                  className="flex w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface-muted)]/60 px-3 py-3"
+                >
+                  {MATCH_CHIPS.map((label) => (
+                    <span
+                      key={label}
+                      className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--text-muted)]"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
       </div>
     </div>
   );
 }
-
