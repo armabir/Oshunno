@@ -578,6 +578,7 @@ export function LandingPage() {
           <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-[var(--text-secondary)]">
             <Link to="/explore" className="hover:text-[var(--text-primary)]">Projects</Link>
             <Link to="/talent" className="hover:text-[var(--text-primary)]">Talent</Link>
+            <Link to="/docs" className="hover:text-[var(--text-primary)]">Docs</Link>
             <a href="mailto:hello@oshunno.bd" className="hover:text-[var(--text-primary)]">Contact</a>
           </div>
         </div>

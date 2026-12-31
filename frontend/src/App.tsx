@@ -6,6 +6,7 @@ import { MarketplaceProvider, useMarketplace } from './context/MarketplaceContex
 import { ThemeProvider } from './context/ThemeContext';
 import { DashboardPage } from './pages/DashboardPage';
 import { DiscoverTalentPage } from './pages/DiscoverTalentPage';
+import { DocsPage } from './pages/DocsPage';
 import { ExploreProjectsPage } from './pages/ExploreProjectsPage';
 import { LandingPage } from './pages/LandingPage';
 import { MyApplicationsPage } from './pages/MyApplicationsPage';
@@ -37,6 +38,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<RootRoute />} />
               <Route path="/welcome" element={<LandingPage />} />
+              <Route path="/docs" element={<DocsPage />} />
               <Route element={<AppLayout />}>
                 <Route
                   path="/dashboard"
