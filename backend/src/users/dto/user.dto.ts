@@ -67,6 +67,10 @@ export class UpdateProfileDto {
 
   @IsOptional()
   @IsString()
+  avatarUrl?: string;
+
+  @IsOptional()
+  @IsString()
   location?: string;
 
   @IsOptional()

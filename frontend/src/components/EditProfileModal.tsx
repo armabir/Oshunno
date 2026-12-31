@@ -8,6 +8,7 @@ import type {
   SocialLink,
   UserProfile,
 } from '../types/marketplace';
+import { Avatar } from './Avatar';
 import { Modal } from './Modal';
 
 export function EditProfileModal({
@@ -31,6 +32,7 @@ function EditProfileForm({ user, onClose }: { user: UserProfile; onClose: () => 
 
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
+  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl ?? '');
   const [location, setLocation] = useState(user.location);
   const [university, setUniversity] = useState(user.university ?? '');
   const [department, setDepartment] = useState(user.department ?? '');
@@ -116,6 +118,7 @@ function EditProfileForm({ user, onClose }: { user: UserProfile; onClose: () => 
     const res = await updateCurrentUserProfile({
       name: name.trim() || user.name,
       email: email.trim() || user.email,
+      avatarUrl: avatarUrl.trim() || undefined,
       location: location.trim(),
       university: university.trim(),
       department: department.trim(),
@@ -135,6 +138,24 @@ function EditProfileForm({ user, onClose }: { user: UserProfile; onClose: () => 
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
+      {/* Profile picture URL with live preview */}
+      <div className="flex items-center gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3.5">
+        <Avatar name={name || user.name} src={avatarUrl.trim() || undefined} color={user.avatarColor} size="lg" />
+        <div className="min-w-0 flex-1">
+          <label htmlFor="ep-avatar" className="block text-xs font-semibold text-[var(--text-primary)]">
+            Profile picture URL
+          </label>
+          <input
+            id="ep-avatar"
+            type="url"
+            value={avatarUrl}
+            onChange={(e) => setAvatarUrl(e.target.value)}
+            placeholder="https://example.com/photo.jpg"
+            className="mt-1.5 h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+          />
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         <div>
           <label htmlFor="ep-name" className="block text-xs font-semibold text-[var(--text-primary)]">

@@ -33,6 +33,7 @@ export class UsersController {
       data: {
         ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
         ...(dto.email !== undefined ? { email: dto.email.trim().toLowerCase() } : {}),
+        ...(dto.avatarUrl !== undefined ? { avatarUrl: dto.avatarUrl.trim() || null } : {}),
         ...(dto.location !== undefined ? { location: dto.location.trim() } : {}),
         ...(dto.university !== undefined ? { university: dto.university.trim() || null } : {}),
         ...(dto.department !== undefined ? { department: dto.department.trim() || null } : {}),

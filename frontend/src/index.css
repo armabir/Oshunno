@@ -133,29 +133,31 @@
   box-shadow: var(--shadow-card-hover);
 }
 
-/* Native modal dialog best practices — solid opaque background, no scroll chaining */
-dialog:modal {
-  overscroll-behavior: contain;
-  margin: auto;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  background-color: var(--bg-surface);
-  max-width: min(94vw, 720px);
-  max-height: 90dvh;
-  color: var(--text-primary);
-  opacity: 1;
-}
+@layer base {
+  /* Native modal dialog best practices — inside @layer base so Tailwind max-w-* utilities win */
+  dialog:modal {
+    overscroll-behavior: contain;
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface);
+    max-width: min(94vw, 720px);
+    max-height: 90dvh;
+    color: var(--text-primary);
+    opacity: 1;
+  }
 
-dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
-  background: rgba(10, 12, 11, 0.68);
-  backdrop-filter: blur(4px);
-}
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgba(10, 12, 11, 0.7);
+    backdrop-filter: blur(4px);
+  }
 
-.dark dialog::backdrop,
-[data-theme="dark"] dialog::backdrop {
-  background: rgba(4, 5, 5, 0.82);
+  .dark dialog::backdrop,
+  [data-theme="dark"] dialog::backdrop {
+    background: rgba(4, 5, 5, 0.82);
+  }
 }
 
 /* Subtle custom scrollbar */
